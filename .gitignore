@@ -3,6 +3,12 @@ node_modules/
 
 # env files
 .env
+.env.local
+
+# next
+.next/
+out/
+next-env.d.ts
 
 # builds
 dist/
@@ -10,3 +16,12 @@ build/
 
 # logs
 npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# OS
+.DS_Store
+
+# IDE
+.idea/
+.vscode/

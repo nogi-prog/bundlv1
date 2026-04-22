@@ -1,0 +1,1318 @@
+<!DOCTYPE html>
+<html dir="rtl" lang="he">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Bundl — קבוצות רכישה</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Heebo:wght@300;400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Heebo', 'system-ui', 'sans-serif'],
+          },
+          colors: {
+            brand: {
+              50:  '#eef2ff',
+              100: '#e0e7ff',
+              200: '#c7d2fe',
+              300: '#a5b4fc',
+              400: '#818cf8',
+              500: '#6366f1',
+              600: '#4f46e5',
+              700: '#4338ca',
+              800: '#3730a3',
+              900: '#312e81',
+            }
+          },
+          boxShadow: {
+            'soft': '0 2px 10px rgba(17, 24, 39, 0.04), 0 1px 3px rgba(17, 24, 39, 0.06)',
+            'card': '0 4px 20px rgba(17, 24, 39, 0.06), 0 2px 6px rgba(17, 24, 39, 0.04)',
+            'pop':  '0 12px 40px rgba(79, 70, 229, 0.18)',
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    html, body { font-family: 'Heebo', system-ui, sans-serif; background: #f8fafc; }
+    * { -webkit-tap-highlight-color: transparent; }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    .scroll-row { scroll-snap-type: x mandatory; -webkit-overflow-scrolling: touch; }
+    .scroll-row > * { scroll-snap-align: start; }
+    .fade-in { animation: fadeIn 200ms ease-out; }
+    .slide-up { animation: slideUp 220ms ease-out; }
+    @keyframes fadeIn { from { opacity: 0 } to { opacity: 1 } }
+    @keyframes slideUp { from { opacity: 0; transform: translateY(8px) } to { opacity: 1; transform: translateY(0) } }
+    .progress-shine {
+      background-image: linear-gradient(90deg, rgba(255,255,255,0) 0%, rgba(255,255,255,0.35) 50%, rgba(255,255,255,0) 100%);
+      background-size: 200% 100%;
+      animation: shine 2s linear infinite;
+    }
+    @keyframes shine { 0% { background-position: 200% 0 } 100% { background-position: -200% 0 } }
+    /* RTL-safe flip for directional SVGs */
+    .rtl-flip { transform: scaleX(-1); }
+  </style>
+  <script src="https://unpkg.com/react@18.2.0/umd/react.production.min.js" crossorigin></script>
+  <script src="https://unpkg.com/react-dom@18.2.0/umd/react-dom.production.min.js" crossorigin></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/qrcode@1.5.3/build/qrcode.min.js"></script>
+</head>
+<body class="min-h-screen text-slate-900">
+  <div id="root"></div>
+
+  <script type="text/babel" data-presets="env,react">
+  const { useState, useEffect, useMemo, useRef, useCallback } = React;
+
+  // ============================================================
+  // ICONS (inline SVG — Lucide-style, minimal outline)
+  // ============================================================
+  const Icon = {
+    Bell:    (p) => <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" {...p}><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>,
+    User:    (p) => <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" {...p}><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-7 8-7s8 3 8 7"/></svg>,
+    Search:  (p) => <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" {...p}><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>,
+    Plus:    (p) => <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" {...p}><path d="M12 5v14M5 12h14"/></svg>,
+    Minus:   (p) => <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" {...p}><path d="M5 12h14"/></svg>,
+    Clock:   (p) => <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" {...p}><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>,
+    Users:   (p) => <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" {...p}><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>,
+    Check:   (p) => <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" {...p}><path d="M20 6 9 17l-5-5"/></svg>,
+    X:       (p) => <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" {...p}><path d="M18 6 6 18M6 6l12 12"/></svg>,
+    Arrow:   (p) => <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" {...p}><path d="M5 12h14M12 5l7 7-7 7"/></svg>,
+    MapPin:  (p) => <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" {...p}><path d="M20 10c0 7-8 12-8 12s-8-5-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>,
+    Shield:  (p) => <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" {...p}><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"/></svg>,
+    Star:    (p) => <svg viewBox="0 0 24 24" fill="currentColor" {...p}><path d="m12 17.27 6.18 3.73-1.64-7.03L22 9.24l-7.19-.62L12 2 9.19 8.62 2 9.24l5.46 4.73L5.82 21z"/></svg>,
+    CreditCard: (p) => <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" {...p}><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/></svg>,
+    Info:    (p) => <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" {...p}><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg>,
+    Alert:   (p) => <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" {...p}><path d="m10.29 3.86-8.12 14a2 2 0 0 0 1.71 3h16.24a2 2 0 0 0 1.71-3l-8.12-14a2 2 0 0 0-3.42 0Z"/><path d="M12 9v4M12 17h.01"/></svg>,
+    Menu:    (p) => <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" {...p}><path d="M3 12h18M3 6h18M3 18h18"/></svg>,
+    Home:    (p) => <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" {...p}><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2h-4v-7h-6v7H5a2 2 0 0 1-2-2z"/></svg>,
+    Package: (p) => <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" {...p}><path d="m7.5 4.27 9 5.15"/><path d="M21 8 12 13 3 8"/><path d="M3 8v8l9 5 9-5V8"/><path d="M12 22V13"/></svg>,
+    Store:   (p) => <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" {...p}><path d="m2 7 2-4h16l2 4"/><path d="M4 7v13a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1V7"/><path d="M2 7a3 3 0 0 0 6 0 3 3 0 0 0 6 0 3 3 0 0 0 6 0"/></svg>,
+    Sparkle: (p) => <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" {...p}><path d="M12 3v4M12 17v4M3 12h4M17 12h4M5.6 5.6l2.8 2.8M15.6 15.6l2.8 2.8M5.6 18.4l2.8-2.8M15.6 8.4l2.8-2.8"/></svg>,
+    Flame:   (p) => <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" {...p}><path d="M8.5 14.5A2.5 2.5 0 0 0 11 17c1.5 0 2.8-1 3.2-2.5.7-2.2-2.2-4-1.2-6 .5-1 1-3-1-3-1.5 0-3 1-4 3-1 2-1 5 .5 6"/><path d="M14.5 2a6 6 0 0 1 2 5c0 1.5-1.5 3.5-3 5-1.5 1.5-3 3-3 5a4 4 0 0 0 8 0c0-2-1.5-3.5-1.5-5"/></svg>,
+    Chevron: (p) => <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" {...p}><path d="m9 18 6-6-6-6"/></svg>,
+    Receipt: (p) => <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" {...p}><path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z"/><path d="M8 8h8M8 12h8M8 16h5"/></svg>,
+    LogOut:  (p) => <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" {...p}><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/></svg>,
+  };
+
+  // ============================================================
+  // HELPERS
+  // ============================================================
+  const NOW = Date.now();
+  const hours = (n) => n * 3600 * 1000;
+  const days = (n) => n * 24 * 3600 * 1000;
+
+  const formatILS = (n) => '₪' + Number(n).toLocaleString('he-IL');
+
+  const formatCountdown = (ms) => {
+    if (ms <= 0) return 'פג תוקף';
+    const d = Math.floor(ms / days(1));
+    const h = Math.floor((ms % days(1)) / hours(1));
+    const m = Math.floor((ms % hours(1)) / 60000);
+    if (d >= 1) return `${d} ${d === 1 ? 'יום' : 'ימים'} ${h} שעות`;
+    if (h >= 1) return `${h} שעות ${m} דק׳`;
+    return `${m} דק׳`;
+  };
+
+  const useTick = (intervalMs = 1000) => {
+    const [, setT] = useState(0);
+    useEffect(() => {
+      const id = setInterval(() => setT((t) => t + 1), intervalMs);
+      return () => clearInterval(id);
+    }, [intervalMs]);
+  };
+
+  const isUrgent = (group) => {
+    const msLeft = group.expiresAt - Date.now();
+    const spotsLeft = group.targetUnits - group.currentUnits;
+    return msLeft < hours(6) || spotsLeft < 3;
+  };
+
+  // ============================================================
+  // MOCK DATA
+  // ============================================================
+  const img = (seed) => `https://picsum.photos/seed/${seed}/800/800`;
+
+  const SELLERS = {
+    s1: { id: 's1', name: 'אלקטרו בית', rating: 4.8, reviews: 312, pickupLocation: 'רחוב הברזל 12, תל אביב', pickupHours: 'א׳–ה׳ 09:00–18:00, ו׳ 09:00–13:00' },
+    s2: { id: 's2', name: 'טק דיל', rating: 4.6, reviews: 178, pickupLocation: 'רחוב יגאל אלון 98, תל אביב', pickupHours: 'א׳–ה׳ 10:00–19:00' },
+    s3: { id: 's3', name: 'הום סטייל', rating: 4.9, reviews: 541, pickupLocation: 'שדרות רוטשילד 45, תל אביב', pickupHours: 'א׳–ו׳ 09:00–20:00' },
+    s4: { id: 's4', name: 'ספורט-לנד', rating: 4.5, reviews: 89,  pickupLocation: 'רחוב הגפן 7, חיפה',     pickupHours: 'א׳–ה׳ 10:00–18:00' },
+  };
+
+  // MY_SELLER_ID — for seller dashboard, we show groups owned by s1
+  const MY_SELLER_ID = 's1';
+
+  const MOCK_GROUPS = [
+    {
+      id: 'g1', sellerId: 's1',
+      product: { name: 'מכונת קפה אוטומטית DeLonghi Magnifica S', brand: 'DeLonghi', category: 'מכשירי חשמל', image: img('coffee-machine'),
+        description: 'מכונת קפה אוטומטית עם מטחנה מובנית, 15 בר, מכין אספרסו, קפוצ׳ינו ולאטה בלחיצת כפתור. כולל מקציף חלב אוטומטי וניקוי עצמי.' },
+      pricePerUnit: 1899, retailPrice: 2799,
+      targetUnits: 20, currentUnits: 14, peopleCount: 9,
+      expiresAt: NOW + hours(8), status: 'ACTIVE',
+      createdAt: NOW - hours(18),
+    },
+    {
+      id: 'g2', sellerId: 's2',
+      product: { name: 'אוזניות Sony WH-1000XM5', brand: 'Sony', category: 'אודיו', image: img('sony-headphones'),
+        description: 'אוזניות אלחוטיות עם ביטול רעשים מוביל בשוק, סוללה ל־30 שעות, שמע היי־רז, מיקרופון מובנה לשיחות ברורות.' },
+      pricePerUnit: 1199, retailPrice: 1699,
+      targetUnits: 15, currentUnits: 13, peopleCount: 11,
+      expiresAt: NOW + hours(3), status: 'ACTIVE',  // last chance — time
+      createdAt: NOW - hours(22),
+    },
+    {
+      id: 'g3', sellerId: 's3',
+      product: { name: 'שואב אבק Dyson V15 Detect', brand: 'Dyson', category: 'מכשירי חשמל', image: img('dyson-vacuum'),
+        description: 'שואב אבק אלחוטי עם גלאי לייזר לגילוי אבק, פילטר HEPA, סוללה ל־60 דקות, כולל 6 ראשי שאיבה מתחלפים.' },
+      pricePerUnit: 2499, retailPrice: 3299,
+      targetUnits: 10, currentUnits: 8, peopleCount: 8,
+      expiresAt: NOW + hours(30), status: 'ACTIVE',  // last chance — spots
+      createdAt: NOW - hours(10),
+    },
+    {
+      id: 'g4', sellerId: 's1',
+      product: { name: 'טלוויזיה LG OLED 55"', brand: 'LG', category: 'טלוויזיה', image: img('lg-oled-tv'),
+        description: 'טלוויזיה חכמה OLED 4K, קצב רענון 120Hz, Dolby Vision ו־Atmos, webOS עם תמיכה מלאה בכל אפליקציות הסטרימינג.' },
+      pricePerUnit: 4499, retailPrice: 5990,
+      targetUnits: 8, currentUnits: 8, peopleCount: 7,
+      expiresAt: NOW + hours(4), status: 'PROCESSING_PAYMENT',
+      createdAt: NOW - hours(16),
+    },
+    {
+      id: 'g5', sellerId: 's4',
+      product: { name: 'אופני כושר חשמליים Peloton Bike+', brand: 'Peloton', category: 'ספורט', image: img('peloton-bike'),
+        description: 'אופני כושר מקצועיים עם מסך מגע 24", שיעורים חיים ומוקלטים, סיבוב מסך, כולל מנוי לשנה.' },
+      pricePerUnit: 8990, retailPrice: 12500,
+      targetUnits: 5, currentUnits: 3, peopleCount: 3,
+      expiresAt: NOW + days(2) + hours(4), status: 'ACTIVE',
+      createdAt: NOW - hours(6),
+    },
+    {
+      id: 'g6', sellerId: 's2',
+      product: { name: 'iPad Air M2 128GB', brand: 'Apple', category: 'טאבלטים', image: img('ipad-air'),
+        description: 'iPad Air דור חדש עם שבב M2, מסך Liquid Retina 11", תמיכה ב־Apple Pencil Pro, מצלמה קדמית באיכות 12MP.' },
+      pricePerUnit: 2799, retailPrice: 3299,
+      targetUnits: 12, currentUnits: 6, peopleCount: 5,
+      expiresAt: NOW + hours(18), status: 'ACTIVE',
+      createdAt: NOW - hours(8),
+    },
+    {
+      id: 'g7', sellerId: 's3',
+      product: { name: 'רובוט שטיפה iRobot Braava Jet m6', brand: 'iRobot', category: 'מכשירי חשמל', image: img('irobot-braava'),
+        description: 'רובוט שטיפה חכם המופעל באפליקציה, ריסוס מדויק, מיפוי חכם של הבית, עובד עם Alexa ו־Google.' },
+      pricePerUnit: 1349, retailPrice: 1799,
+      targetUnits: 15, currentUnits: 4, peopleCount: 4,
+      expiresAt: NOW + days(1) + hours(12), status: 'ACTIVE',
+      createdAt: NOW - hours(3),
+    },
+    {
+      id: 'g8', sellerId: 's1',
+      product: { name: 'מערכת סאונד Sonos Arc', brand: 'Sonos', category: 'אודיו', image: img('sonos-arc'),
+        description: 'סאונדבר פרימיום עם Dolby Atmos, 11 רמקולים מובנים, תמיכה ב־AirPlay 2 ו־Spotify Connect.' },
+      pricePerUnit: 3299, retailPrice: 4499,
+      targetUnits: 6, currentUnits: 6, peopleCount: 6,
+      expiresAt: NOW - hours(2), status: 'SUCCESS',
+      createdAt: NOW - days(2),
+    },
+    {
+      id: 'g9', sellerId: 's1',
+      product: { name: 'מחבת אינדוקציה Le Creuset', brand: 'Le Creuset', category: 'כלי בית', image: img('le-creuset'),
+        description: 'מחבת יצוק איכותית, ציפוי אמייל, מתאים לכל סוגי הכיריים כולל אינדוקציה, מוכנה לתנור עד 260°.' },
+      pricePerUnit: 399, retailPrice: 599,
+      targetUnits: 25, currentUnits: 14, peopleCount: 12,
+      expiresAt: NOW - hours(5), status: 'FAILED',
+      createdAt: NOW - days(3),
+    },
+    {
+      id: 'g10', sellerId: 's1',
+      product: { name: 'טאבלט Samsung Galaxy Tab S9', brand: 'Samsung', category: 'טאבלטים', image: img('samsung-tab-s9'),
+        description: 'טאבלט פרימיום עם מסך AMOLED 11", שבב Snapdragon 8 Gen 2, כולל עט S Pen, אחסון 128GB.' },
+      pricePerUnit: 2499, retailPrice: 3499,
+      targetUnits: 10, currentUnits: 10, peopleCount: 9,
+      expiresAt: NOW - hours(1), status: 'PENDING_SELLER_DECISION',
+      createdAt: NOW - hours(32),
+      paymentsSucceeded: 8, paymentsFailed: 2,
+      decisionDeadline: NOW + hours(22),
+    },
+  ];
+
+  // My joins (buyer "me")
+  const MOCK_MY_JOINS = [
+    // Active
+    { joinId: 'j1', groupId: 'g1', quantity: 2, joinStatus: 'ACTIVE', pickupCode: null },
+    { joinId: 'j2', groupId: 'g6', quantity: 1, joinStatus: 'ACTIVE', pickupCode: null },
+    { joinId: 'j3', groupId: 'g4', quantity: 1, joinStatus: 'ACTIVE', pickupCode: null }, // in PROCESSING_PAYMENT
+    // Successful
+    { joinId: 'j4', groupId: 'g8', quantity: 1, joinStatus: 'PAID',   pickupCode: 'BNDL-A7K9-2X4M', redeemed: false },
+    // Pending-payment-decision (part of g10 where I was one of the successful)
+    { joinId: 'j5', groupId: 'g10', quantity: 1, joinStatus: 'ACTIVE', pickupCode: null },
+    // Failed
+    { joinId: 'j6', groupId: 'g9', quantity: 2, joinStatus: 'ACTIVE', pickupCode: null },
+  ];
+
+  // Prior successful purchase (for pickup screen demo) — completed group
+  const DEMO_REDEEMED_JOIN = { joinId: 'j0', groupId: 'past-1', quantity: 1, joinStatus: 'PAID', pickupCode: 'BNDL-R3T7-9Q2P', redeemed: true, redeemedAt: NOW - days(7),
+    groupSnapshot: { product: { name: 'קומקום Smeg רטרו', image: img('smeg-kettle') }, seller: SELLERS.s3 } };
+
+  // Notifications
+  const MOCK_NOTIFICATIONS = [
+    { id: 'n1', kind: 'joined',   title: 'הצטרפת בהצלחה לקבוצה', body: 'מכונת קפה DeLonghi Magnifica S · 2 יחידות', time: NOW - hours(2) },
+    { id: 'n2', kind: 'success',  title: 'הקבוצה הצליחה! 🎉',    body: 'מערכת סאונד Sonos Arc — קוד האיסוף זמין', time: NOW - hours(18) },
+    { id: 'n3', kind: 'expiring', title: 'נשארו פחות מ־24 שעות',   body: 'אוזניות Sony WH-1000XM5 — נותרו 2 יחידות', time: NOW - hours(5) },
+    { id: 'n4', kind: 'failed',   title: 'הקבוצה נסגרה ללא הצלחה', body: 'מחבת Le Creuset — לא תחויב/י', time: NOW - hours(5) },
+  ];
+
+  // ============================================================
+  // SHARED UI COMPONENTS
+  // ============================================================
+
+  const StatusBadge = ({ status, size = 'md' }) => {
+    const map = {
+      ACTIVE:                   { label: 'פעיל',           cls: 'bg-brand-50 text-brand-700 border-brand-100' },
+      PROCESSING_PAYMENT:       { label: 'בעיבוד תשלום',   cls: 'bg-amber-50 text-amber-700 border-amber-100' },
+      PENDING_SELLER_DECISION:  { label: 'ממתין להחלטה',   cls: 'bg-violet-50 text-violet-700 border-violet-100' },
+      SUCCESS:                  { label: 'הצליחה',         cls: 'bg-emerald-50 text-emerald-700 border-emerald-100' },
+      FAILED:                   { label: 'נכשלה',          cls: 'bg-rose-50 text-rose-700 border-rose-100' },
+      FAILED_PAYMENT:           { label: 'תשלום נכשל',     cls: 'bg-rose-50 text-rose-700 border-rose-100' },
+      PAID:                     { label: 'שולם',           cls: 'bg-emerald-50 text-emerald-700 border-emerald-100' },
+    };
+    const s = map[status] || { label: status, cls: 'bg-slate-100 text-slate-700 border-slate-200' };
+    const sizeCls = size === 'sm' ? 'px-2 py-0.5 text-[11px]' : 'px-2.5 py-1 text-xs';
+    return <span className={`inline-flex items-center font-medium rounded-full border ${sizeCls} ${s.cls}`}>{s.label}</span>;
+  };
+
+  const ProgressBar = ({ current, target, urgent = false, tall = false }) => {
+    const pct = Math.min(100, Math.round((current / target) * 100));
+    const colorClass = urgent ? 'bg-gradient-to-l from-rose-500 to-rose-400'
+                              : 'bg-gradient-to-l from-brand-600 to-brand-500';
+    return (
+      <div className={`w-full ${tall ? 'h-2.5' : 'h-2'} bg-slate-100 rounded-full overflow-hidden`}>
+        <div className={`h-full rounded-full relative ${colorClass}`} style={{ width: pct + '%' }}>
+          {pct < 100 && <div className="absolute inset-0 progress-shine" />}
+        </div>
+      </div>
+    );
+  };
+
+  const Countdown = ({ expiresAt, iconClass = 'w-4 h-4', urgent = false }) => {
+    useTick(30000);
+    const msLeft = expiresAt - Date.now();
+    const expired = msLeft <= 0;
+    const color = expired ? 'text-slate-400' : urgent ? 'text-rose-600' : 'text-slate-600';
+    return (
+      <span className={`inline-flex items-center gap-1 text-sm font-medium ${color}`}>
+        <Icon.Clock className={iconClass} />
+        {formatCountdown(msLeft)}
+      </span>
+    );
+  };
+
+  const Button = ({ children, variant = 'primary', size = 'md', className = '', disabled, ...rest }) => {
+    const base = 'inline-flex items-center justify-center gap-2 font-semibold rounded-xl transition-all active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed disabled:active:scale-100';
+    const variants = {
+      primary:   'bg-brand-600 text-white hover:bg-brand-700 shadow-soft hover:shadow-pop',
+      secondary: 'bg-white text-slate-800 border border-slate-200 hover:border-slate-300 hover:bg-slate-50',
+      ghost:     'text-slate-700 hover:bg-slate-100',
+      danger:    'bg-rose-600 text-white hover:bg-rose-700',
+      success:   'bg-emerald-600 text-white hover:bg-emerald-700',
+      dark:      'bg-slate-900 text-white hover:bg-slate-800',
+    };
+    const sizes = { sm: 'px-3 py-2 text-sm', md: 'px-4 py-2.5 text-sm', lg: 'px-5 py-3.5 text-base' };
+    return <button disabled={disabled} className={`${base} ${variants[variant]} ${sizes[size]} ${className}`} {...rest}>{children}</button>;
+  };
+
+  const QuantitySelector = ({ value, onChange, min = 1, max = 99 }) => {
+    return (
+      <div className="inline-flex items-center border border-slate-200 rounded-xl overflow-hidden bg-white">
+        <button onClick={() => onChange(Math.max(min, value - 1))} disabled={value <= min}
+          className="w-11 h-11 flex items-center justify-center text-slate-700 hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed">
+          <Icon.Minus className="w-4 h-4" />
+        </button>
+        <div className="w-12 text-center text-base font-semibold">{value}</div>
+        <button onClick={() => onChange(Math.min(max, value + 1))} disabled={value >= max}
+          className="w-11 h-11 flex items-center justify-center text-slate-700 hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed">
+          <Icon.Plus className="w-4 h-4" />
+        </button>
+      </div>
+    );
+  };
+
+  // ============================================================
+  // GROUP CARD (used on homepage)
+  // ============================================================
+  const GroupCard = ({ group, onClick, variant = 'default' }) => {
+    const spotsLeft = group.targetUnits - group.currentUnits;
+    const full = spotsLeft <= 0;
+    const urgent = isUrgent(group);
+    return (
+      <div onClick={onClick}
+        className="w-[280px] shrink-0 cursor-pointer bg-white rounded-2xl shadow-card hover:shadow-pop transition-all duration-200 hover:-translate-y-0.5 overflow-hidden group">
+        <div className="relative aspect-square overflow-hidden bg-slate-100">
+          <img src={group.product.image} alt={group.product.name} loading="lazy"
+            className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" />
+          {urgent && !full && (
+            <div className="absolute top-3 right-3 inline-flex items-center gap-1 bg-rose-500 text-white text-xs font-bold px-2.5 py-1 rounded-full shadow-md">
+              <Icon.Flame className="w-3.5 h-3.5" /> הזדמנות אחרונה
+            </div>
+          )}
+          {full && (
+            <div className="absolute inset-0 bg-black/40 flex items-center justify-center">
+              <span className="bg-white text-slate-900 font-bold text-sm px-4 py-2 rounded-full">הקבוצה מלאה</span>
+            </div>
+          )}
+          <div className="absolute bottom-3 right-3 bg-white/95 backdrop-blur rounded-full px-2.5 py-1 text-xs font-medium text-slate-700 shadow-sm">
+            {group.product.brand}
+          </div>
+        </div>
+        <div className="p-4">
+          <h3 className="text-[15px] font-semibold text-slate-900 line-clamp-2 min-h-[40px]">{group.product.name}</h3>
+          <div className="mt-2 flex items-baseline gap-2">
+            <span className="text-xl font-extrabold text-slate-900">{formatILS(group.pricePerUnit)}</span>
+            <span className="text-sm text-slate-400 line-through">{formatILS(group.retailPrice)}</span>
+          </div>
+          <div className="mt-3">
+            <ProgressBar current={group.currentUnits} target={group.targetUnits} urgent={urgent} />
+            <div className="mt-1.5 flex items-center justify-between text-xs">
+              <span className="font-medium text-slate-700">
+                {group.currentUnits}/{group.targetUnits} יחידות
+              </span>
+              <span className={urgent ? 'text-rose-600 font-semibold' : 'text-slate-500'}>
+                {full ? 'מלאה' : `נותרו ${spotsLeft}`}
+              </span>
+            </div>
+          </div>
+          <div className="mt-3 pt-3 border-t border-slate-100 flex items-center justify-between">
+            <Countdown expiresAt={group.expiresAt} urgent={urgent} />
+            <span className="inline-flex items-center gap-1 text-xs text-slate-500">
+              <Icon.Users className="w-3.5 h-3.5" /> {group.peopleCount}
+            </span>
+          </div>
+          <button disabled={full}
+            className="mt-3 w-full py-2.5 rounded-xl font-semibold text-sm bg-brand-600 text-white hover:bg-brand-700 transition disabled:bg-slate-200 disabled:text-slate-400 disabled:cursor-not-allowed">
+            {full ? 'הקבוצה מלאה' : 'הצטרף/י לקבוצה'}
+          </button>
+        </div>
+      </div>
+    );
+  };
+
+  // ============================================================
+  // HEADER
+  // ============================================================
+  const Header = ({ role, onChangeRole, onNav, currentView, onOpenNotifications, notifUnread }) => {
+    return (
+      <header className="sticky top-0 z-30 bg-white/85 backdrop-blur-md border-b border-slate-200/70">
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
+          <div className="flex items-center gap-6">
+            <button onClick={() => onNav(role === 'seller' ? 'seller' : 'home')} className="flex items-center gap-2 group">
+              <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-brand-600 to-violet-600 flex items-center justify-center shadow-pop">
+                <span className="text-white font-black text-lg">B</span>
+              </div>
+              <span className="font-extrabold text-xl tracking-tight">Bundl</span>
+            </button>
+            {role === 'buyer' && (
+              <nav className="hidden md:flex items-center gap-1">
+                <button onClick={() => onNav('home')}
+                  className={`px-3 py-2 rounded-lg text-sm font-medium transition ${currentView === 'home' ? 'bg-slate-100 text-slate-900' : 'text-slate-600 hover:bg-slate-50'}`}>גלה</button>
+                <button onClick={() => onNav('my-groups')}
+                  className={`px-3 py-2 rounded-lg text-sm font-medium transition ${currentView === 'my-groups' ? 'bg-slate-100 text-slate-900' : 'text-slate-600 hover:bg-slate-50'}`}>הקבוצות שלי</button>
+              </nav>
+            )}
+          </div>
+
+          <div className="hidden sm:flex flex-1 max-w-md mx-4 relative">
+            <Icon.Search className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+            <input type="search" placeholder="חיפוש מוצרים, מותגים, קטגוריות..."
+              className="w-full pr-10 pl-3 py-2.5 bg-slate-100 rounded-xl text-sm border border-transparent focus:bg-white focus:border-brand-300 focus:ring-2 focus:ring-brand-100 outline-none transition" />
+          </div>
+
+          <div className="flex items-center gap-1">
+            <button onClick={onOpenNotifications} className="relative p-2.5 rounded-xl hover:bg-slate-100 transition" aria-label="התראות">
+              <Icon.Bell className="w-5 h-5 text-slate-700" />
+              {notifUnread > 0 && (
+                <span className="absolute top-1.5 left-1.5 w-4 h-4 rounded-full bg-rose-500 text-white text-[10px] font-bold flex items-center justify-center">
+                  {notifUnread}
+                </span>
+              )}
+            </button>
+            <button className="p-2.5 rounded-xl hover:bg-slate-100 transition" aria-label="פרופיל">
+              <Icon.User className="w-5 h-5 text-slate-700" />
+            </button>
+          </div>
+        </div>
+
+        {role === 'buyer' && (
+          <div className="md:hidden border-t border-slate-100">
+            <nav className="flex items-center gap-1 px-4 py-2">
+              <button onClick={() => onNav('home')}
+                className={`px-3 py-1.5 rounded-lg text-sm font-medium transition ${currentView === 'home' ? 'bg-slate-100 text-slate-900' : 'text-slate-600'}`}>גלה</button>
+              <button onClick={() => onNav('my-groups')}
+                className={`px-3 py-1.5 rounded-lg text-sm font-medium transition ${currentView === 'my-groups' ? 'bg-slate-100 text-slate-900' : 'text-slate-600'}`}>הקבוצות שלי</button>
+            </nav>
+          </div>
+        )}
+      </header>
+    );
+  };
+
+  // ============================================================
+  // HOMEPAGE
+  // ============================================================
+  const SectionHeader = ({ title, subtitle, icon: I, accent = 'brand' }) => (
+    <div className="flex items-end justify-between mb-4">
+      <div>
+        <div className="flex items-center gap-2">
+          {I && <I className={`w-5 h-5 ${accent === 'rose' ? 'text-rose-500' : 'text-brand-600'}`} />}
+          <h2 className="text-xl sm:text-2xl font-extrabold tracking-tight">{title}</h2>
+        </div>
+        {subtitle && <p className="text-sm text-slate-500 mt-1">{subtitle}</p>}
+      </div>
+      <button className="text-sm font-medium text-brand-600 hover:text-brand-700">הצג הכל ←</button>
+    </div>
+  );
+
+  const ScrollRow = ({ children }) => (
+    <div className="scroll-row no-scrollbar flex gap-4 overflow-x-auto pb-2 -mx-4 px-4 sm:mx-0 sm:px-0">
+      {children}
+    </div>
+  );
+
+  const HomePage = ({ groups, onSelectGroup }) => {
+    const now = Date.now();
+    const today = groups.filter(g => g.status === 'ACTIVE' && now - g.createdAt < days(1));
+    const lastChance = groups.filter(g => g.status === 'ACTIVE' && isUrgent(g));
+    const recommended = groups.filter(g => g.status === 'ACTIVE' && (g.product.category === 'טאבלטים' || g.product.category === 'אודיו'));
+
+    return (
+      <div className="fade-in">
+        {/* Hero */}
+        <section className="max-w-6xl mx-auto px-4 sm:px-6 pt-8 pb-4">
+          <div className="relative overflow-hidden rounded-3xl bg-gradient-to-l from-brand-600 via-indigo-600 to-violet-600 text-white p-8 sm:p-12 shadow-pop">
+            <div className="relative z-10 max-w-2xl">
+              <div className="inline-flex items-center gap-2 bg-white/15 backdrop-blur rounded-full px-3 py-1 text-xs font-medium mb-4">
+                <Icon.Sparkle className="w-3.5 h-3.5" /> מחירי סיטונאות לכל קבוצה מצליחה
+              </div>
+              <h1 className="text-3xl sm:text-5xl font-black tracking-tight leading-tight">
+                מתאגדים.<br />חוסכים ביחד.
+              </h1>
+              <p className="mt-4 text-white/80 text-base sm:text-lg max-w-lg">
+                הצטרפ/י לקבוצת רכישה ותקבל/י את המוצר במחיר סיטונאי — תחויב/י רק אם הקבוצה הצליחה.
+              </p>
+            </div>
+            <div className="absolute -left-10 -bottom-10 w-64 h-64 rounded-full bg-white/10 blur-3xl" />
+            <div className="absolute -left-20 top-10 w-48 h-48 rounded-full bg-violet-400/20 blur-3xl" />
+          </div>
+        </section>
+
+        {/* Today's Groups */}
+        <section className="max-w-6xl mx-auto px-4 sm:px-6 py-6">
+          <SectionHeader title="קבוצות של היום" subtitle="נפתחו ב־24 השעות האחרונות" icon={Icon.Sparkle} />
+          <ScrollRow>
+            {today.map(g => <GroupCard key={g.id} group={g} onClick={() => onSelectGroup(g.id)} />)}
+          </ScrollRow>
+        </section>
+
+        {/* Last Chance */}
+        <section className="max-w-6xl mx-auto px-4 sm:px-6 py-6">
+          <SectionHeader title="הזדמנות אחרונה" subtitle="פחות מ־48 שעות או פחות מ־5 מקומות" icon={Icon.Flame} accent="rose" />
+          <ScrollRow>
+            {lastChance.map(g => <GroupCard key={g.id} group={g} onClick={() => onSelectGroup(g.id)} />)}
+          </ScrollRow>
+        </section>
+
+        {/* Recommended */}
+        <section className="max-w-6xl mx-auto px-4 sm:px-6 py-6 pb-16">
+          <SectionHeader title="מומלץ עבורך" subtitle="על בסיס הרכישה האחרונה שלך" />
+          <ScrollRow>
+            {recommended.map(g => <GroupCard key={g.id} group={g} onClick={() => onSelectGroup(g.id)} />)}
+          </ScrollRow>
+        </section>
+      </div>
+    );
+  };
+
+  // ============================================================
+  // GROUP DETAIL PAGE
+  // ============================================================
+  const GroupDetailPage = ({ group, onBack, onJoin }) => {
+    const [qty, setQty] = useState(1);
+    const spotsLeft = group.targetUnits - group.currentUnits;
+    const full = spotsLeft <= 0;
+    const urgent = isUrgent(group);
+    const maxQty = Math.max(1, spotsLeft);
+    const total = qty * group.pricePerUnit;
+    const seller = SELLERS[group.sellerId];
+    const canJoin = group.status === 'ACTIVE' && !full;
+
+    return (
+      <div className="fade-in max-w-6xl mx-auto px-4 sm:px-6 py-6 pb-32">
+        <button onClick={onBack} className="inline-flex items-center gap-1 text-slate-600 hover:text-slate-900 mb-4 text-sm font-medium">
+          <Icon.Chevron className="w-4 h-4" /> חזרה
+        </button>
+
+        <div className="grid lg:grid-cols-2 gap-8">
+          {/* Image */}
+          <div className="bg-white rounded-3xl shadow-soft overflow-hidden">
+            <div className="aspect-square bg-slate-100">
+              <img src={group.product.image} alt={group.product.name} className="w-full h-full object-cover" />
+            </div>
+          </div>
+
+          {/* Info */}
+          <div>
+            <div className="flex items-center gap-2 mb-2">
+              <span className="text-sm font-medium text-brand-700 bg-brand-50 px-2.5 py-1 rounded-full">{group.product.brand}</span>
+              <StatusBadge status={group.status} />
+              {urgent && group.status === 'ACTIVE' && (
+                <span className="inline-flex items-center gap-1 bg-rose-50 text-rose-700 border border-rose-100 text-xs font-semibold px-2.5 py-1 rounded-full">
+                  <Icon.Flame className="w-3.5 h-3.5" /> הזדמנות אחרונה
+                </span>
+              )}
+            </div>
+
+            <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-slate-900">{group.product.name}</h1>
+            <p className="text-slate-600 mt-3 leading-relaxed">{group.product.description}</p>
+
+            {/* Price */}
+            <div className="mt-5 p-4 bg-gradient-to-l from-brand-50 to-violet-50 rounded-2xl border border-brand-100">
+              <div className="flex items-baseline gap-3 flex-wrap">
+                <span className="text-xs font-semibold text-brand-700 uppercase tracking-wide">מחיר קבוצתי</span>
+                <span className="text-3xl font-black text-slate-900">{formatILS(group.pricePerUnit)}</span>
+                <span className="text-lg text-slate-400 line-through">{formatILS(group.retailPrice)}</span>
+                <span className="text-sm font-semibold text-emerald-700 bg-emerald-100 px-2 py-0.5 rounded-full">
+                  חיסכון {Math.round((1 - group.pricePerUnit / group.retailPrice) * 100)}%
+                </span>
+              </div>
+              <div className="mt-1 text-xs text-slate-500">ליחידה · ללא משלוח</div>
+            </div>
+
+            {/* Progress */}
+            <div className="mt-5 p-5 bg-white rounded-2xl border border-slate-200 shadow-soft">
+              <div className="flex items-center justify-between mb-2">
+                <span className="text-sm font-semibold text-slate-700">התקדמות הקבוצה</span>
+                <span className="text-sm font-bold text-slate-900">{group.currentUnits}/{group.targetUnits} יחידות</span>
+              </div>
+              <ProgressBar current={group.currentUnits} target={group.targetUnits} urgent={urgent} tall />
+              <div className="mt-3 flex items-center justify-between text-sm">
+                <span className="inline-flex items-center gap-1 text-slate-600">
+                  <Icon.Users className="w-4 h-4" /> {group.peopleCount} אנשים הצטרפו
+                </span>
+                <Countdown expiresAt={group.expiresAt} iconClass="w-4 h-4" urgent={urgent} />
+              </div>
+              {!full && (
+                <div className={`mt-3 text-sm font-semibold ${urgent ? 'text-rose-600' : 'text-slate-700'}`}>
+                  נותרו {spotsLeft} יחידות {spotsLeft < 3 && '— מהר/י!'}
+                </div>
+              )}
+            </div>
+
+            {/* Quantity + CTA */}
+            {canJoin && (
+              <div className="mt-5 p-5 bg-white rounded-2xl border border-slate-200 shadow-soft">
+                <div className="flex items-center justify-between mb-3">
+                  <span className="text-sm font-semibold text-slate-700">כמות</span>
+                  <span className="text-xs text-slate-500">עד {maxQty} יחידות</span>
+                </div>
+                <div className="flex items-center justify-between gap-4 flex-wrap">
+                  <QuantitySelector value={qty} onChange={setQty} min={1} max={maxQty} />
+                  <div className="text-right">
+                    <div className="text-xs text-slate-500">סה״כ</div>
+                    <div className="text-2xl font-black">{formatILS(total)}</div>
+                  </div>
+                </div>
+                <Button onClick={() => onJoin(qty)} size="lg" className="w-full mt-4">
+                  הצטרף/י לקבוצה · {formatILS(total)}
+                </Button>
+                <p className="mt-3 flex items-start gap-2 text-xs text-slate-500 leading-relaxed">
+                  <Icon.Shield className="w-4 h-4 shrink-0 mt-0.5 text-emerald-600" />
+                  <span>החיוב יבוצע <strong>רק אם הקבוצה תצליח</strong>. כרטיס האשראי שלך יאומת כעת בלבד (ללא חיוב בפועל).</span>
+                </p>
+              </div>
+            )}
+            {!canJoin && (
+              <div className="mt-5 p-5 bg-slate-50 rounded-2xl border border-slate-200 text-center">
+                <div className="text-slate-700 font-semibold">
+                  {full ? 'הקבוצה מלאה' : group.status === 'PROCESSING_PAYMENT' ? 'הקבוצה בעיבוד תשלום' : 'לא ניתן להצטרף לקבוצה'}
+                </div>
+                <div className="text-sm text-slate-500 mt-1">הצטרפות חסומה במצב זה</div>
+              </div>
+            )}
+
+            {/* Seller */}
+            <div className="mt-5 p-5 bg-white rounded-2xl border border-slate-200 shadow-soft">
+              <div className="flex items-center justify-between mb-3">
+                <span className="text-sm font-semibold text-slate-700">המוכר</span>
+                <div className="flex items-center gap-1 text-sm text-slate-600">
+                  <Icon.Star className="w-4 h-4 text-amber-400" />
+                  <span className="font-semibold text-slate-900">{seller.rating}</span>
+                  <span>({seller.reviews} ביקורות)</span>
+                </div>
+              </div>
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-full bg-gradient-to-br from-slate-100 to-slate-200 flex items-center justify-center">
+                  <Icon.Store className="w-5 h-5 text-slate-600" />
+                </div>
+                <div>
+                  <div className="font-semibold text-slate-900">{seller.name}</div>
+                  <div className="text-xs text-slate-500">מוכר מאומת · אישור Bundl</div>
+                </div>
+              </div>
+              <div className="mt-4 pt-4 border-t border-slate-100 space-y-2 text-sm">
+                <div className="flex items-start gap-2">
+                  <Icon.MapPin className="w-4 h-4 text-slate-400 mt-0.5 shrink-0" />
+                  <div>
+                    <div className="text-slate-700 font-medium">איסוף: {seller.pickupLocation}</div>
+                  </div>
+                </div>
+                <div className="flex items-start gap-2">
+                  <Icon.Clock className="w-4 h-4 text-slate-400 mt-0.5 shrink-0" />
+                  <div className="text-slate-600">{seller.pickupHours}</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  };
+
+  // ============================================================
+  // JOIN FLOW (modal)
+  // ============================================================
+  const JoinFlow = ({ group, quantity, onClose, onComplete }) => {
+    const [step, setStep] = useState('payment'); // payment | confirm | success
+    const [selectedCard, setSelectedCard] = useState('c1');
+    const total = quantity * group.pricePerUnit;
+
+    const CARDS = [
+      { id: 'c1', last4: '4242', brand: 'Visa',       exp: '12/27' },
+      { id: 'c2', last4: '0127', brand: 'Mastercard', exp: '03/26' },
+    ];
+
+    return (
+      <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-sm fade-in" onClick={onClose}>
+        <div className="bg-white rounded-3xl shadow-pop max-w-md w-full overflow-hidden slide-up" onClick={e => e.stopPropagation()}>
+          {/* Header */}
+          <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100">
+            <h3 className="font-bold text-lg">
+              {step === 'payment'  && 'אמצעי תשלום'}
+              {step === 'confirm'  && 'אישור הצטרפות'}
+              {step === 'success'  && 'הצטרפת בהצלחה'}
+            </h3>
+            <button onClick={onClose} className="p-2 rounded-lg hover:bg-slate-100"><Icon.X className="w-5 h-5" /></button>
+          </div>
+
+          {/* Steps indicator */}
+          {step !== 'success' && (
+            <div className="px-6 py-3 flex items-center gap-2 text-xs font-medium">
+              <span className={step === 'payment' ? 'text-brand-600' : 'text-emerald-600'}>
+                {step === 'confirm' ? <Icon.Check className="inline w-3.5 h-3.5" /> : '1'} תשלום
+              </span>
+              <span className="flex-1 h-px bg-slate-200" />
+              <span className={step === 'confirm' ? 'text-brand-600' : 'text-slate-400'}>2 אישור</span>
+            </div>
+          )}
+
+          {step === 'payment' && (
+            <div className="px-6 py-4 space-y-2 fade-in">
+              <p className="text-sm text-slate-600 mb-2">בחר/י אמצעי תשלום:</p>
+              {CARDS.map(card => (
+                <button key={card.id} onClick={() => setSelectedCard(card.id)}
+                  className={`w-full p-4 rounded-xl border-2 text-right transition ${selectedCard === card.id ? 'border-brand-600 bg-brand-50' : 'border-slate-200 hover:border-slate-300'}`}>
+                  <div className="flex items-center gap-3">
+                    <div className="w-10 h-7 rounded-md bg-gradient-to-br from-slate-700 to-slate-900 flex items-center justify-center text-white text-[10px] font-bold">{card.brand === 'Visa' ? 'VISA' : 'MC'}</div>
+                    <div className="flex-1">
+                      <div className="font-semibold text-sm">{card.brand} •••• {card.last4}</div>
+                      <div className="text-xs text-slate-500">תוקף {card.exp}</div>
+                    </div>
+                    {selectedCard === card.id && <Icon.Check className="w-5 h-5 text-brand-600" />}
+                  </div>
+                </button>
+              ))}
+              <button className="w-full p-4 rounded-xl border-2 border-dashed border-slate-200 text-slate-500 hover:border-slate-300 text-sm font-medium">
+                + הוסף כרטיס חדש
+              </button>
+              <Button onClick={() => setStep('confirm')} size="lg" className="w-full mt-4">המשך</Button>
+            </div>
+          )}
+
+          {step === 'confirm' && (
+            <div className="px-6 py-4 fade-in">
+              <div className="flex items-center gap-3 p-3 bg-slate-50 rounded-xl">
+                <img src={group.product.image} alt="" className="w-14 h-14 rounded-lg object-cover" />
+                <div className="flex-1 min-w-0">
+                  <div className="text-sm font-semibold line-clamp-1">{group.product.name}</div>
+                  <div className="text-xs text-slate-500">{group.product.brand}</div>
+                </div>
+              </div>
+              <dl className="mt-4 space-y-2 text-sm">
+                <div className="flex justify-between"><dt className="text-slate-600">כמות</dt><dd className="font-semibold">{quantity} יחידות</dd></div>
+                <div className="flex justify-between"><dt className="text-slate-600">מחיר ליחידה</dt><dd className="font-semibold">{formatILS(group.pricePerUnit)}</dd></div>
+                <div className="flex justify-between pt-2 border-t border-slate-100"><dt className="font-bold">סה״כ</dt><dd className="font-black text-xl">{formatILS(total)}</dd></div>
+              </dl>
+              <div className="mt-4 p-3 bg-amber-50 border border-amber-200 rounded-xl flex items-start gap-2">
+                <Icon.Info className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
+                <p className="text-xs text-amber-900 leading-relaxed">
+                  התשלום יבוצע <strong>רק אם הקבוצה תגיע ליעד</strong>. במידה והקבוצה לא תצליח — לא תחויב/י כלל.
+                </p>
+              </div>
+              <div className="mt-4 flex gap-2">
+                <Button variant="secondary" onClick={() => setStep('payment')} className="flex-1">חזרה</Button>
+                <Button onClick={() => setStep('success')} className="flex-1" size="lg">אישור הצטרפות</Button>
+              </div>
+            </div>
+          )}
+
+          {step === 'success' && (
+            <div className="px-6 py-8 text-center fade-in">
+              <div className="w-16 h-16 mx-auto rounded-full bg-emerald-100 flex items-center justify-center">
+                <Icon.Check className="w-8 h-8 text-emerald-600" />
+              </div>
+              <h4 className="mt-4 text-xl font-extrabold">הצטרפת בהצלחה!</h4>
+              <p className="mt-2 text-sm text-slate-600 leading-relaxed">
+                הצטרפת ל־{quantity} יחידות בקבוצה.<br />
+                נודיע לך ברגע שהקבוצה תסגר.
+              </p>
+              <div className="mt-5 flex gap-2">
+                <Button variant="secondary" onClick={onClose} className="flex-1">המשך לגלות</Button>
+                <Button onClick={onComplete} className="flex-1">הקבוצות שלי</Button>
+              </div>
+            </div>
+          )}
+        </div>
+      </div>
+    );
+  };
+
+  // ============================================================
+  // MY GROUPS (BUYER DASHBOARD)
+  // ============================================================
+  const MyGroupsPage = ({ joins, groups, onOpenPickup, onSelectGroup }) => {
+    const [tab, setTab] = useState('active');
+
+    const enriched = joins.map(j => ({ ...j, group: groups.find(g => g.id === j.groupId) })).filter(x => x.group);
+    const activeItems  = enriched.filter(x => ['ACTIVE', 'PROCESSING_PAYMENT', 'PENDING_SELLER_DECISION'].includes(x.group.status));
+    const successItems = enriched.filter(x => x.group.status === 'SUCCESS');
+    const failedItems  = enriched.filter(x => x.group.status === 'FAILED');
+
+    const tabs = [
+      { id: 'active',  label: 'פעילות',  count: activeItems.length },
+      { id: 'success', label: 'הצליחו', count: successItems.length },
+      { id: 'failed',  label: 'נכשלו',  count: failedItems.length },
+    ];
+    const items = tab === 'active' ? activeItems : tab === 'success' ? successItems : failedItems;
+
+    return (
+      <div className="fade-in max-w-4xl mx-auto px-4 sm:px-6 py-8">
+        <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight mb-1">הקבוצות שלי</h1>
+        <p className="text-slate-500 text-sm mb-6">נהל/י את ההצטרפויות וצפ/י בקודי האיסוף שלך</p>
+
+        <div className="inline-flex bg-slate-100 rounded-xl p-1 mb-6">
+          {tabs.map(t => (
+            <button key={t.id} onClick={() => setTab(t.id)}
+              className={`px-4 py-2 rounded-lg text-sm font-semibold transition ${tab === t.id ? 'bg-white shadow-sm text-slate-900' : 'text-slate-600 hover:text-slate-900'}`}>
+              {t.label} <span className={`ms-1 text-xs ${tab === t.id ? 'text-brand-600' : 'text-slate-400'}`}>{t.count}</span>
+            </button>
+          ))}
+        </div>
+
+        {items.length === 0 && (
+          <EmptyState
+            icon={Icon.Package}
+            title={tab === 'active' ? 'אין לך קבוצות פעילות' : tab === 'success' ? 'אין רכישות שהושלמו עדיין' : 'אין קבוצות שנכשלו'}
+            subtitle={tab === 'active' ? 'גלה קבוצות חדשות וקבל/י מחירי סיטונאות' : 'כשקבוצה תצליח — היא תופיע כאן'}
+          />
+        )}
+
+        <div className="space-y-3">
+          {items.map(item => (
+            <MyGroupRow key={item.joinId} item={item} onOpenPickup={onOpenPickup} onSelectGroup={onSelectGroup} />
+          ))}
+        </div>
+      </div>
+    );
+  };
+
+  const MyGroupRow = ({ item, onOpenPickup, onSelectGroup }) => {
+    const { group, quantity, pickupCode, redeemed } = item;
+    const urgent = isUrgent(group);
+    const total = quantity * group.pricePerUnit;
+    return (
+      <div className="bg-white rounded-2xl shadow-soft border border-slate-100 overflow-hidden">
+        <div className="flex gap-4 p-4">
+          <img src={group.product.image} alt="" className="w-24 h-24 rounded-xl object-cover shrink-0" />
+          <div className="flex-1 min-w-0">
+            <div className="flex items-start gap-2 justify-between">
+              <div>
+                <h3 className="font-semibold text-slate-900 line-clamp-1">{group.product.name}</h3>
+                <div className="text-xs text-slate-500 mt-0.5">{group.product.brand} · {quantity} יחידות · {formatILS(total)}</div>
+              </div>
+              <StatusBadge status={group.status} size="sm" />
+            </div>
+
+            {group.status === 'ACTIVE' && (
+              <div className="mt-3">
+                <ProgressBar current={group.currentUnits} target={group.targetUnits} urgent={urgent} />
+                <div className="mt-1.5 flex items-center justify-between text-xs">
+                  <span className="font-medium text-slate-700">{group.currentUnits}/{group.targetUnits} יחידות</span>
+                  <Countdown expiresAt={group.expiresAt} iconClass="w-3.5 h-3.5" urgent={urgent} />
+                </div>
+              </div>
+            )}
+
+            {group.status === 'PROCESSING_PAYMENT' && (
+              <div className="mt-3 p-2.5 bg-amber-50 border border-amber-100 rounded-lg text-xs text-amber-800 flex items-center gap-2">
+                <Icon.Clock className="w-4 h-4" />
+                הקבוצה סגרה את היעד — התשלום בעיבוד. נעדכן אותך ברגע שנסיים.
+              </div>
+            )}
+
+            {group.status === 'PENDING_SELLER_DECISION' && (
+              <div className="mt-3 p-2.5 bg-violet-50 border border-violet-100 rounded-lg text-xs text-violet-800 flex items-center gap-2">
+                <Icon.Info className="w-4 h-4" />
+                חלק מהתשלומים בקבוצה נכשלו — המוכר בוחן את האפשרויות. נעדכן בתוך 24 שעות.
+              </div>
+            )}
+
+            {group.status === 'SUCCESS' && pickupCode && (
+              <div className="mt-3 flex items-center gap-2 flex-wrap">
+                <Button size="sm" onClick={() => onOpenPickup(item)} variant="dark">
+                  <Icon.Receipt className="w-4 h-4" /> הצג קוד איסוף
+                </Button>
+                <span className="text-xs text-slate-500">{SELLERS[group.sellerId].pickupLocation}</span>
+              </div>
+            )}
+
+            {group.status === 'FAILED' && (
+              <div className="mt-3 p-2.5 bg-rose-50 border border-rose-100 rounded-lg text-xs text-rose-800 flex items-center gap-2">
+                <Icon.Info className="w-4 h-4" />
+                הקבוצה לא הגיעה ליעד — <strong className="mx-1">לא חויבת</strong> בכלל.
+              </div>
+            )}
+          </div>
+        </div>
+        <div className="px-4 py-2 bg-slate-50/60 border-t border-slate-100 flex items-center justify-end">
+          <button onClick={() => onSelectGroup(group.id)} className="text-xs font-medium text-slate-600 hover:text-brand-700">
+            פרטי הקבוצה ←
+          </button>
+        </div>
+      </div>
+    );
+  };
+
+  const EmptyState = ({ icon: I, title, subtitle }) => (
+    <div className="text-center py-16 px-4 bg-white rounded-2xl border border-slate-100">
+      <div className="mx-auto w-14 h-14 rounded-2xl bg-slate-100 flex items-center justify-center text-slate-400">
+        <I className="w-7 h-7" />
+      </div>
+      <h3 className="mt-4 font-semibold text-slate-900">{title}</h3>
+      <p className="mt-1 text-sm text-slate-500">{subtitle}</p>
+    </div>
+  );
+
+  // ============================================================
+  // PICKUP CODE SCREEN (modal)
+  // ============================================================
+  const PickupCodeModal = ({ item, onClose }) => {
+    const canvasRef = useRef(null);
+    const { group, pickupCode, redeemed } = item;
+    const seller = SELLERS[group.sellerId];
+
+    useEffect(() => {
+      if (canvasRef.current && window.QRCode) {
+        window.QRCode.toCanvas(canvasRef.current, pickupCode, { width: 220, margin: 2, color: { dark: '#0f172a', light: '#ffffff' } });
+      }
+    }, [pickupCode]);
+
+    return (
+      <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-sm fade-in" onClick={onClose}>
+        <div className="bg-white rounded-3xl shadow-pop max-w-md w-full overflow-hidden slide-up" onClick={e => e.stopPropagation()}>
+          <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100">
+            <h3 className="font-bold text-lg">קוד איסוף</h3>
+            <button onClick={onClose} className="p-2 rounded-lg hover:bg-slate-100"><Icon.X className="w-5 h-5" /></button>
+          </div>
+
+          <div className="px-6 py-6 text-center">
+            <div className="inline-flex items-center gap-2 mb-4">
+              <StatusBadge status={redeemed ? 'PAID' : 'ACTIVE'} />
+              <span className="text-sm font-medium text-slate-600">
+                {redeemed ? 'נאסף · חד־פעמי' : 'טרם נאסף · חד־פעמי'}
+              </span>
+            </div>
+
+            <div className="mx-auto inline-block p-4 bg-white rounded-2xl border-4 border-slate-900 shadow-soft">
+              <canvas ref={canvasRef} />
+            </div>
+
+            <div className="mt-4">
+              <div className="text-xs text-slate-500 mb-1">קוד לאימות ידני:</div>
+              <div className="text-2xl font-black tracking-[0.3em] text-slate-900">{pickupCode}</div>
+            </div>
+
+            <div className="mt-5 p-4 bg-slate-50 rounded-xl text-right">
+              <div className="text-xs font-semibold text-slate-500 uppercase mb-2">פרטי איסוף</div>
+              <div className="flex items-start gap-2 text-sm">
+                <Icon.Store className="w-4 h-4 text-slate-400 mt-0.5 shrink-0" />
+                <div>
+                  <div className="font-semibold">{seller.name}</div>
+                  <div className="text-slate-600">{group.product.name}</div>
+                </div>
+              </div>
+              <div className="flex items-start gap-2 text-sm mt-2">
+                <Icon.MapPin className="w-4 h-4 text-slate-400 mt-0.5 shrink-0" />
+                <div className="text-slate-600">{seller.pickupLocation}</div>
+              </div>
+              <div className="flex items-start gap-2 text-sm mt-2">
+                <Icon.Clock className="w-4 h-4 text-slate-400 mt-0.5 shrink-0" />
+                <div className="text-slate-600">{seller.pickupHours}</div>
+              </div>
+            </div>
+
+            <p className="mt-4 text-xs text-slate-500 leading-relaxed">
+              הצג/י קוד זה לנציג בעת האיסוף. הקוד חד־פעמי וייסגר אוטומטית לאחר האימות.
+            </p>
+          </div>
+        </div>
+      </div>
+    );
+  };
+
+  // ============================================================
+  // SELLER DASHBOARD
+  // ============================================================
+  const SellerDashboard = ({ groups, onAcceptPartial, onReopen }) => {
+    const [tab, setTab] = useState('all');
+    const myGroups = groups.filter(g => g.sellerId === MY_SELLER_ID);
+
+    const stats = {
+      active:  myGroups.filter(g => g.status === 'ACTIVE').length,
+      pending: myGroups.filter(g => g.status === 'PENDING_SELLER_DECISION').length,
+      success: myGroups.filter(g => g.status === 'SUCCESS').length,
+      revenue: myGroups.filter(g => g.status === 'SUCCESS').reduce((s, g) => s + g.currentUnits * g.pricePerUnit, 0),
+    };
+
+    const filtered = tab === 'all' ? myGroups
+                   : tab === 'decision' ? myGroups.filter(g => g.status === 'PENDING_SELLER_DECISION')
+                   : tab === 'active' ? myGroups.filter(g => ['ACTIVE', 'PROCESSING_PAYMENT'].includes(g.status))
+                   : tab === 'success' ? myGroups.filter(g => g.status === 'SUCCESS')
+                   : myGroups.filter(g => g.status === 'FAILED');
+
+    const pending = myGroups.filter(g => g.status === 'PENDING_SELLER_DECISION');
+
+    return (
+      <div className="fade-in max-w-6xl mx-auto px-4 sm:px-6 py-8">
+        <div className="flex items-center justify-between mb-6 flex-wrap gap-3">
+          <div>
+            <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight">לוח בקרה למוכר</h1>
+            <p className="text-sm text-slate-500 mt-1">אלקטרו בית · 4 קבוצות בסה״כ</p>
+          </div>
+          <Button size="md">
+            <Icon.Plus className="w-4 h-4" /> קבוצה חדשה
+          </Button>
+        </div>
+
+        {/* Stats */}
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-6">
+          <StatCard label="קבוצות פעילות"   value={stats.active}  accent="brand" />
+          <StatCard label="ממתינות להחלטה"   value={stats.pending} accent="violet" urgent={stats.pending > 0} />
+          <StatCard label="הצליחו"           value={stats.success} accent="emerald" />
+          <StatCard label="הכנסות (חודש)"    value={formatILS(stats.revenue)} accent="brand" />
+        </div>
+
+        {/* Urgent: decision needed */}
+        {pending.length > 0 && (
+          <div className="mb-6 p-5 bg-gradient-to-l from-violet-50 to-violet-100/50 border-2 border-violet-200 rounded-2xl">
+            <div className="flex items-center gap-2 mb-3">
+              <div className="w-8 h-8 rounded-lg bg-violet-600 text-white flex items-center justify-center">
+                <Icon.Alert className="w-4 h-4" />
+              </div>
+              <h2 className="font-bold text-violet-900">החלטה נדרשת · {pending.length} {pending.length === 1 ? 'קבוצה' : 'קבוצות'}</h2>
+            </div>
+            <div className="space-y-3">
+              {pending.map(g => <PendingDecisionCard key={g.id} group={g} onAccept={onAcceptPartial} onReopen={onReopen} />)}
+            </div>
+          </div>
+        )}
+
+        {/* Tabs */}
+        <div className="inline-flex bg-slate-100 rounded-xl p-1 mb-4 overflow-x-auto no-scrollbar">
+          {[
+            { id: 'all',      label: 'הכל' },
+            { id: 'active',   label: 'פעילות' },
+            { id: 'decision', label: 'החלטה' },
+            { id: 'success',  label: 'הצליחו' },
+            { id: 'failed',   label: 'נכשלו' },
+          ].map(t => (
+            <button key={t.id} onClick={() => setTab(t.id)}
+              className={`px-4 py-2 rounded-lg text-sm font-semibold whitespace-nowrap transition ${tab === t.id ? 'bg-white shadow-sm text-slate-900' : 'text-slate-600 hover:text-slate-900'}`}>
+              {t.label}
+            </button>
+          ))}
+        </div>
+
+        <div className="bg-white rounded-2xl shadow-soft border border-slate-100 overflow-hidden">
+          <div className="hidden md:grid grid-cols-[1fr_120px_160px_120px_120px] gap-4 px-5 py-3 border-b border-slate-100 text-xs font-semibold text-slate-500 uppercase tracking-wide">
+            <div>מוצר</div><div>מחיר</div><div>התקדמות</div><div>זמן</div><div>סטטוס</div>
+          </div>
+          {filtered.map(g => <SellerGroupRow key={g.id} group={g} />)}
+          {filtered.length === 0 && (
+            <div className="py-12 text-center text-slate-500 text-sm">אין קבוצות בקטגוריה זו</div>
+          )}
+        </div>
+      </div>
+    );
+  };
+
+  const StatCard = ({ label, value, accent, urgent }) => {
+    const colorMap = {
+      brand:   'from-brand-500/10 to-brand-500/5 text-brand-700',
+      emerald: 'from-emerald-500/10 to-emerald-500/5 text-emerald-700',
+      violet:  'from-violet-500/10 to-violet-500/5 text-violet-700',
+    };
+    return (
+      <div className={`p-4 bg-white rounded-2xl border ${urgent ? 'border-violet-300 shadow-pop' : 'border-slate-100'} shadow-soft`}>
+        <div className="text-xs text-slate-500 font-medium">{label}</div>
+        <div className={`text-2xl font-black mt-1 ${colorMap[accent]?.split(' ').pop() || 'text-slate-900'}`}>{value}</div>
+      </div>
+    );
+  };
+
+  const SellerGroupRow = ({ group }) => {
+    const urgent = isUrgent(group);
+    return (
+      <div className="grid md:grid-cols-[1fr_120px_160px_120px_120px] gap-4 px-5 py-4 border-b border-slate-100 last:border-b-0 hover:bg-slate-50/50 items-center">
+        <div className="flex items-center gap-3 min-w-0">
+          <img src={group.product.image} alt="" className="w-12 h-12 rounded-lg object-cover shrink-0" />
+          <div className="min-w-0">
+            <div className="text-sm font-semibold line-clamp-1">{group.product.name}</div>
+            <div className="text-xs text-slate-500">{group.product.brand}</div>
+          </div>
+        </div>
+        <div className="text-sm font-semibold">{formatILS(group.pricePerUnit)}</div>
+        <div>
+          <ProgressBar current={group.currentUnits} target={group.targetUnits} urgent={urgent} />
+          <div className="mt-1 text-xs text-slate-500">{group.currentUnits}/{group.targetUnits}</div>
+        </div>
+        <div className="text-xs">
+          <Countdown expiresAt={group.expiresAt} iconClass="w-3.5 h-3.5" urgent={urgent} />
+        </div>
+        <div><StatusBadge status={group.status} size="sm" /></div>
+      </div>
+    );
+  };
+
+  const PendingDecisionCard = ({ group, onAccept, onReopen }) => {
+    const succeeded = group.paymentsSucceeded;
+    const failed = group.paymentsFailed;
+    const revenue = succeeded * group.pricePerUnit;
+    return (
+      <div className="bg-white rounded-2xl border border-violet-200 p-4">
+        <div className="flex items-center gap-3 mb-4">
+          <img src={group.product.image} alt="" className="w-16 h-16 rounded-xl object-cover shrink-0" />
+          <div className="flex-1 min-w-0">
+            <h3 className="font-semibold line-clamp-1">{group.product.name}</h3>
+            <div className="text-xs text-slate-500">{group.currentUnits} יחידות · יעד {group.targetUnits}</div>
+          </div>
+          <div className="text-left text-xs">
+            <div className="text-slate-500">נותרו להחלטה</div>
+            <Countdown expiresAt={group.decisionDeadline} iconClass="w-3.5 h-3.5" urgent />
+          </div>
+        </div>
+
+        <div className="grid grid-cols-2 gap-3 mb-4">
+          <div className="p-3 bg-emerald-50 border border-emerald-100 rounded-xl">
+            <div className="flex items-center gap-1 text-xs text-emerald-700 font-semibold"><Icon.Check className="w-3.5 h-3.5" /> תשלומים שהצליחו</div>
+            <div className="text-2xl font-black text-emerald-800 mt-1">{succeeded}</div>
+            <div className="text-xs text-emerald-700/70">{formatILS(revenue)} הכנסה</div>
+          </div>
+          <div className="p-3 bg-rose-50 border border-rose-100 rounded-xl">
+            <div className="flex items-center gap-1 text-xs text-rose-700 font-semibold"><Icon.X className="w-3.5 h-3.5" /> תשלומים שנכשלו</div>
+            <div className="text-2xl font-black text-rose-800 mt-1">{failed}</div>
+            <div className="text-xs text-rose-700/70">{failed} משתמשים</div>
+          </div>
+        </div>
+
+        <div className="p-3 bg-slate-50 rounded-xl mb-4 text-xs text-slate-600 leading-relaxed">
+          <strong className="text-slate-800">מה ההבדל?</strong> אישור חלקי — הקבוצה נסגרת מיד עם {succeeded} יחידות. פתיחה מחדש — הקבוצה חוזרת לפעילה, המשתמשים שנכשלו מוסרים, והתוקף מתאפס ל־24 שעות נוספות.
+        </div>
+
+        <div className="grid grid-cols-2 gap-2">
+          <Button variant="success" onClick={() => onAccept(group.id)}>
+            <Icon.Check className="w-4 h-4" /> קבל תשלום חלקי
+          </Button>
+          <Button variant="secondary" onClick={() => onReopen(group.id)}>
+            פתח מחדש
+          </Button>
+        </div>
+      </div>
+    );
+  };
+
+  // ============================================================
+  // NOTIFICATIONS DROPDOWN
+  // ============================================================
+  const NotificationsPanel = ({ open, onClose, items }) => {
+    if (!open) return null;
+    const iconFor = (k) => ({
+      joined:   { I: Icon.Check,  cls: 'bg-brand-50 text-brand-600' },
+      success:  { I: Icon.Sparkle,cls: 'bg-emerald-50 text-emerald-600' },
+      failed:   { I: Icon.X,      cls: 'bg-rose-50 text-rose-600' },
+      expiring: { I: Icon.Clock,  cls: 'bg-amber-50 text-amber-600' },
+    }[k] || { I: Icon.Bell, cls: 'bg-slate-100 text-slate-600' });
+
+    const rel = (t) => {
+      const ms = Date.now() - t;
+      const m = Math.floor(ms / 60000);
+      if (m < 60) return `לפני ${m} דק׳`;
+      const h = Math.floor(m / 60);
+      if (h < 24) return `לפני ${h} שעות`;
+      return `לפני ${Math.floor(h / 24)} ימים`;
+    };
+
+    return (
+      <>
+        <div className="fixed inset-0 z-40" onClick={onClose} />
+        <div className="fixed top-16 right-4 z-50 w-[360px] max-w-[calc(100vw-2rem)] bg-white rounded-2xl shadow-pop border border-slate-100 overflow-hidden slide-up">
+          <div className="px-4 py-3 border-b border-slate-100 flex items-center justify-between">
+            <h3 className="font-bold">התראות</h3>
+            <button className="text-xs text-brand-600 font-medium hover:text-brand-700">סמן הכל כנקרא</button>
+          </div>
+          <div className="max-h-[70vh] overflow-y-auto">
+            {items.map(n => {
+              const { I, cls } = iconFor(n.kind);
+              return (
+                <div key={n.id} className="px-4 py-3 border-b border-slate-50 last:border-b-0 hover:bg-slate-50/50 flex gap-3">
+                  <div className={`w-9 h-9 rounded-lg flex items-center justify-center shrink-0 ${cls}`}>
+                    <I className="w-4 h-4" />
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <div className="text-sm font-semibold text-slate-900">{n.title}</div>
+                    <div className="text-xs text-slate-600 mt-0.5 line-clamp-2">{n.body}</div>
+                    <div className="text-xs text-slate-400 mt-1">{rel(n.time)}</div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      </>
+    );
+  };
+
+  // ============================================================
+  // FLOATING ROLE SWITCHER (prototype tool)
+  // ============================================================
+  const RoleSwitcher = ({ role, onChange }) => (
+    <div className="fixed bottom-4 left-4 z-40 bg-white rounded-full shadow-pop border border-slate-200 p-1 flex items-center gap-1">
+      <span className="text-[11px] font-medium text-slate-400 px-2 hidden sm:inline">תצוגה:</span>
+      <button onClick={() => onChange('buyer')}
+        className={`px-3 py-1.5 rounded-full text-xs font-semibold transition ${role === 'buyer' ? 'bg-brand-600 text-white shadow-sm' : 'text-slate-600 hover:bg-slate-100'}`}>
+        קונה
+      </button>
+      <button onClick={() => onChange('seller')}
+        className={`px-3 py-1.5 rounded-full text-xs font-semibold transition ${role === 'seller' ? 'bg-brand-600 text-white shadow-sm' : 'text-slate-600 hover:bg-slate-100'}`}>
+        מוכר
+      </button>
+    </div>
+  );
+
+  // ============================================================
+  // APP — router + state
+  // ============================================================
+  const App = () => {
+    const [role, setRole] = useState('buyer');
+    const [view, setView] = useState('home'); // home | detail | my-groups
+    const [selectedGroupId, setSelectedGroupId] = useState(null);
+    const [joinFlow, setJoinFlow] = useState(null); // { group, quantity }
+    const [pickupItem, setPickupItem] = useState(null);
+    const [notifOpen, setNotifOpen] = useState(false);
+    const [groups, setGroups] = useState(MOCK_GROUPS);
+    const [joins, setJoins] = useState(MOCK_MY_JOINS);
+    const [toast, setToast] = useState(null);
+
+    const selectedGroup = useMemo(() => groups.find(g => g.id === selectedGroupId), [groups, selectedGroupId]);
+
+    const showToast = (msg, kind = 'info') => {
+      setToast({ msg, kind, id: Date.now() });
+      setTimeout(() => setToast(null), 3000);
+    };
+
+    const handleSelectGroup = (id) => { setSelectedGroupId(id); setView('detail'); window.scrollTo({ top: 0, behavior: 'smooth' }); };
+    const handleBack        = () => { setView(role === 'seller' ? 'seller' : 'home'); setSelectedGroupId(null); };
+    const handleJoin        = (quantity) => setJoinFlow({ group: selectedGroup, quantity });
+    const handleJoinClose   = () => setJoinFlow(null);
+    const handleJoinComplete = () => {
+      // Mock: add a new join to my joins, bump group
+      if (joinFlow) {
+        const g = joinFlow.group;
+        const qty = joinFlow.quantity;
+        setGroups(prev => prev.map(x => x.id === g.id ? { ...x, currentUnits: Math.min(x.targetUnits, x.currentUnits + qty), peopleCount: x.peopleCount + 1 } : x));
+        setJoins(prev => [...prev, { joinId: 'jnew-' + Date.now(), groupId: g.id, quantity: qty, joinStatus: 'ACTIVE', pickupCode: null }]);
+      }
+      setJoinFlow(null);
+      setView('my-groups');
+    };
+
+    const handleAcceptPartial = (id) => {
+      setGroups(prev => prev.map(g => g.id === id ? { ...g, status: 'SUCCESS', currentUnits: g.paymentsSucceeded } : g));
+      showToast('אושרה קבלה חלקית · הקבוצה נסגרה בהצלחה', 'success');
+    };
+    const handleReopen = (id) => {
+      setGroups(prev => prev.map(g => g.id === id ? { ...g, status: 'ACTIVE', currentUnits: g.paymentsSucceeded, expiresAt: Date.now() + hours(24) } : g));
+      showToast('הקבוצה נפתחה מחדש ל־24 שעות', 'info');
+    };
+
+    useEffect(() => {
+      if (role === 'seller') setView('seller');
+      else if (view === 'seller') setView('home');
+    }, [role]);
+
+    return (
+      <div className="min-h-screen">
+        <Header
+          role={role}
+          onChangeRole={setRole}
+          onNav={(v) => { setView(v); setSelectedGroupId(null); }}
+          currentView={view}
+          onOpenNotifications={() => setNotifOpen(o => !o)}
+          notifUnread={3}
+        />
+        <NotificationsPanel open={notifOpen} onClose={() => setNotifOpen(false)} items={MOCK_NOTIFICATIONS} />
+
+        <main>
+          {role === 'buyer' && view === 'home'      && <HomePage groups={groups} onSelectGroup={handleSelectGroup} />}
+          {role === 'buyer' && view === 'detail' && selectedGroup && <GroupDetailPage group={selectedGroup} onBack={handleBack} onJoin={handleJoin} />}
+          {role === 'buyer' && view === 'my-groups' && <MyGroupsPage joins={joins} groups={groups} onOpenPickup={setPickupItem} onSelectGroup={handleSelectGroup} />}
+          {role === 'seller' && view === 'seller'   && <SellerDashboard groups={groups} onAcceptPartial={handleAcceptPartial} onReopen={handleReopen} />}
+          {role === 'seller' && view === 'detail' && selectedGroup && <GroupDetailPage group={selectedGroup} onBack={handleBack} onJoin={() => {}} />}
+        </main>
+
+        {joinFlow && <JoinFlow group={joinFlow.group} quantity={joinFlow.quantity} onClose={handleJoinClose} onComplete={handleJoinComplete} />}
+        {pickupItem && <PickupCodeModal item={pickupItem} onClose={() => setPickupItem(null)} />}
+
+        <RoleSwitcher role={role} onChange={setRole} />
+
+        {toast && (
+          <div className="fixed bottom-20 left-1/2 -translate-x-1/2 z-50 px-4 py-3 rounded-xl bg-slate-900 text-white text-sm font-medium shadow-pop slide-up">
+            {toast.msg}
+          </div>
+        )}
+
+        <footer className="py-12 text-center text-xs text-slate-400">
+          Bundl · אב־טיפוס לצורכי הדגמה · גרסה 1.0
+        </footer>
+      </div>
+    );
+  };
+
+  ReactDOM.createRoot(document.getElementById('root')).render(<App />);
+  </script>
+</body>
+</html>

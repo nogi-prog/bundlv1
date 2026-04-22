@@ -1,0 +1,226 @@
+// Bundl — Prisma schema
+// Reflects PRD v1.1: state machine, snapshots, idempotency, pickup codes, audit retention.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ---- Enums ----------------------------------------------------------------
+
+enum UserRole {
+  BUYER
+  SELLER
+  ADMIN
+}
+
+enum GroupStatus {
+  ACTIVE
+  PROCESSING_PAYMENT
+  PENDING_SELLER_DECISION
+  SUCCESS
+  FAILED
+}
+
+enum JoinStatus {
+  ACTIVE          // waiting for group outcome
+  PAID            // payment captured
+  FAILED_PAYMENT  // payment failed; user stays until seller decides
+  LEFT            // user left while ACTIVE
+  REFUNDED        // future
+}
+
+enum PaymentStatus {
+  PENDING
+  AUTHORIZED      // token validated on join ($0/$1 hold equivalent)
+  CAPTURED        // charged
+  FAILED
+  VOIDED          // group failed → hold released
+}
+
+// ---- Models ---------------------------------------------------------------
+
+model User {
+  id            String         @id @default(cuid())
+  email         String         @unique
+  phone         String?        @unique
+  name          String
+  role          UserRole       @default(BUYER)
+  // Demo-only: controls the mock payment adapter's outcome for this user.
+  // "ok" = always succeeds, "fail" = always fails, "flaky" = 50/50.
+  // In production this field is unused (real adapter ignores it).
+  paymentBehavior String       @default("ok")
+  createdAt     DateTime       @default(now())
+
+  seller          Seller?
+  joins           Join[]
+  payments        Payment[]
+  pickupCodes     PickupCode[]
+  notifications   Notification[]
+  categoryWatches CategoryWatch[]
+}
+
+model CategoryWatch {
+  id        String   @id @default(cuid())
+  userId    String
+  category  String
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, category])
+  @@index([category])
+}
+
+model Seller {
+  id             String   @id @default(cuid())
+  userId         String   @unique
+  name           String
+  rating         Float    @default(5.0)
+  reviews        Int      @default(0)
+  pickupLocation String
+  pickupHours    String
+  approved       Boolean  @default(false)
+  createdAt      DateTime @default(now())
+
+  user   User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  groups Group[]
+}
+
+model Product {
+  id          String   @id @default(cuid())
+  name        String
+  brand       String
+  category    String
+  image       String
+  description String
+  retailPrice Int
+  approved    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+}
+
+/// A group buy. `productSnapshot` is frozen at creation time (PRD §2.10).
+/// State transitions are driven by `src/services/groups.ts` inside
+/// transactions with SELECT ... FOR UPDATE on the group row.
+model Group {
+  id               String       @id @default(cuid())
+  sellerId         String
+
+  // Snapshot of product data at creation time — never changes with catalog updates.
+  productSnapshot  Json
+
+  pricePerUnit     Int
+  retailPrice      Int
+  targetUnits      Int
+  currentUnits     Int          @default(0)
+  peopleCount      Int          @default(0)
+
+  status           GroupStatus  @default(ACTIVE)
+  expiresAt        DateTime
+  decisionDeadline DateTime?
+
+  createdAt        DateTime     @default(now())
+  updatedAt        DateTime     @updatedAt
+
+  seller        Seller               @relation(fields: [sellerId], references: [id])
+  joins         Join[]
+  payments      Payment[]
+  pickupCodes   PickupCode[]
+  notifications Notification[]
+  statusHistory GroupStatusHistory[]
+
+  @@index([status, expiresAt])
+  @@index([sellerId])
+}
+
+model Join {
+  id        String     @id @default(cuid())
+  userId    String
+  groupId   String
+  quantity  Int
+  status    JoinStatus @default(ACTIVE)
+  createdAt DateTime   @default(now())
+  updatedAt DateTime   @updatedAt
+
+  user  User  @relation(fields: [userId], references: [id])
+  group Group @relation(fields: [groupId], references: [id])
+
+  @@index([userId])
+  @@index([groupId])
+  @@index([groupId, status])
+}
+
+/// One payment per user per group (PRD §2.4: idempotency key = user_id + group_id).
+/// The unique constraint prevents duplicate charges on retries.
+model Payment {
+  id             String        @id @default(cuid())
+  userId         String
+  groupId        String
+  idempotencyKey String        @unique
+  amount         Int
+  quantity       Int
+  status         PaymentStatus @default(PENDING)
+  providerRef    String?
+  attemptedAt    DateTime?
+  capturedAt     DateTime?
+  failedReason   String?
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+
+  user  User  @relation(fields: [userId], references: [id])
+  group Group @relation(fields: [groupId], references: [id])
+
+  @@unique([userId, groupId])
+  @@index([groupId, status])
+}
+
+/// One pickup code per user per group (per clarification: 1-per-user, not per-unit).
+model PickupCode {
+  id         String    @id @default(cuid())
+  code       String    @unique
+  userId     String
+  groupId    String
+  quantity   Int
+  redeemed   Boolean   @default(false)
+  redeemedAt DateTime?
+  createdAt  DateTime  @default(now())
+
+  user  User  @relation(fields: [userId], references: [id])
+  group Group @relation(fields: [groupId], references: [id])
+
+  @@unique([userId, groupId])
+}
+
+model Notification {
+  id        String   @id @default(cuid())
+  userId    String
+  groupId   String?
+  kind      String
+  title     String
+  body      String
+  read      Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  user  User   @relation(fields: [userId], references: [id])
+  group Group? @relation(fields: [groupId], references: [id])
+
+  @@index([userId, read, createdAt])
+}
+
+/// Append-only audit trail of group state transitions (PRD §3.2).
+model GroupStatusHistory {
+  id         String       @id @default(cuid())
+  groupId    String
+  fromStatus GroupStatus?
+  toStatus   GroupStatus
+  reason     String?
+  createdAt  DateTime     @default(now())
+
+  group Group @relation(fields: [groupId], references: [id])
+
+  @@index([groupId, createdAt])
+}
