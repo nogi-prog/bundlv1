@@ -78,24 +78,13 @@ export async function createGroupAction(
 ): Promise<{ error: string } | null> {
   const { seller } = await requireSeller();
 
-  const name          = String(formData.get('name') ?? '').trim();
-  const brand         = String(formData.get('brand') ?? '').trim();
-  const category      = String(formData.get('category') ?? '').trim();
-  const image         = String(formData.get('image') ?? '').trim();
-  const description   = String(formData.get('description') ?? '').trim();
-  const pricePerUnit  = Number(formData.get('pricePerUnit'));
-  const retailPrice   = Number(formData.get('retailPrice'));
-  const targetUnits   = Number(formData.get('targetUnits'));
-  const durationHours = Number(formData.get('durationHours') ?? 48);
+  const existingProductId = String(formData.get('productId') ?? '').trim();
+  const pricePerUnit      = Number(formData.get('pricePerUnit'));
+  const targetUnits       = Number(formData.get('targetUnits'));
+  const durationHours     = Number(formData.get('durationHours') ?? 48);
 
-  if (!name || !brand || !category || !image) {
-    return { error: 'יש למלא שם, מותג, קטגוריה ותמונה' };
-  }
   if (!Number.isFinite(pricePerUnit) || pricePerUnit <= 0) {
     return { error: 'מחיר קבוצה לא חוקי' };
-  }
-  if (!Number.isFinite(retailPrice) || retailPrice <= pricePerUnit) {
-    return { error: 'מחיר קמעונאי חייב להיות גבוה ממחיר הקבוצה' };
   }
   if (!Number.isFinite(targetUnits) || targetUnits < 1) {
     return { error: 'יעד יחידות לא חוקי' };
@@ -103,9 +92,24 @@ export async function createGroupAction(
 
   const expiresAt = new Date(Date.now() + durationHours * HOUR);
 
+  // Product must come from the approved catalog.
+  if (!existingProductId) return { error: 'יש לבחור מוצר מהקטלוג. להוספת מוצר חדש פנה לאדמין.' };
+  const catalogProduct = await prisma.product.findUnique({ where: { id: existingProductId, approved: true } });
+  if (!catalogProduct) return { error: 'המוצר שנבחר לא נמצא בקטלוג' };
+
+  const productId = catalogProduct.id;
+  // Use catalog values as the source of truth for snapshot + retailPrice
+  const name        = catalogProduct.name;
+  const brand       = catalogProduct.brand;
+  const category    = catalogProduct.category;
+  const image       = catalogProduct.image;
+  const description = catalogProduct.description;
+  const retailPrice = catalogProduct.retailPrice;
+
   const group = await prisma.group.create({
     data: {
       sellerId: seller.id,
+      productId,
       productSnapshot: { name, brand, category, image, description },
       pricePerUnit,
       retailPrice,

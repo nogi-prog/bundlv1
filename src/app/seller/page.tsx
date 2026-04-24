@@ -33,14 +33,14 @@ export default async function SellerDashboard() {
     }
 
     // Admin overview — all groups across all sellers
-    const allGroups = await prisma.group.findMany({
-      include: { seller: { select: { name: true } } },
-      orderBy: [{ status: 'asc' }, { createdAt: 'desc' }],
-    });
-    const allPayments = await prisma.payment.aggregate({
-      where: { status: 'CAPTURED' },
-      _sum: { amount: true },
-    });
+    const [allGroups, allPayments, pendingProductRequests] = await Promise.all([
+      prisma.group.findMany({
+        include: { seller: { select: { name: true } } },
+        orderBy: [{ status: 'asc' }, { createdAt: 'desc' }],
+      }),
+      prisma.payment.aggregate({ where: { status: 'CAPTURED' }, _sum: { amount: true } }),
+      prisma.productRequest.count({ where: { status: 'PENDING' } }),
+    ]);
     const needsDecision = allGroups.filter(g => g.status === 'PENDING_SELLER_DECISION');
     const active = allGroups.filter(g => g.status === 'ACTIVE' || g.status === 'PROCESSING_PAYMENT');
     const successful = allGroups.filter(g => g.status === 'SUCCESS');
@@ -53,6 +53,17 @@ export default async function SellerDashboard() {
             <h1 className="text-2xl font-extrabold text-slate-900">פאנל ניהול</h1>
             <p className="text-sm text-slate-500 mt-1">סקירה כללית של כל הקבוצות במערכת</p>
           </div>
+          <Link
+            href="/admin/products"
+            className="shrink-0 inline-flex items-center gap-2 bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 text-sm font-semibold px-4 py-2.5 rounded-xl transition"
+          >
+            בקשות מוצרים
+            {pendingProductRequests > 0 && (
+              <span className="bg-amber-500 text-white text-xs font-bold px-1.5 py-0.5 rounded-full">
+                {pendingProductRequests}
+              </span>
+            )}
+          </Link>
 
           <section className="grid grid-cols-2 md:grid-cols-4 gap-3">
             <StatCard label="קבוצות פעילות" value={active.length} icon={<Package className="w-5 h-5 text-brand-600" />} />

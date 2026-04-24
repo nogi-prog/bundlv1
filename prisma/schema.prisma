@@ -26,6 +26,12 @@ enum GroupStatus {
   FAILED
 }
 
+enum ProductRequestStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
 enum JoinStatus {
   ACTIVE          // waiting for group outcome
   PAID            // payment captured
@@ -87,8 +93,9 @@ model Seller {
   approved       Boolean  @default(false)
   createdAt      DateTime @default(now())
 
-  user   User    @relation(fields: [userId], references: [id], onDelete: Cascade)
-  groups Group[]
+  user            User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  groups          Group[]
+  productRequests ProductRequest[]
 }
 
 model Product {
@@ -101,6 +108,28 @@ model Product {
   retailPrice Int
   approved    Boolean  @default(true)
   createdAt   DateTime @default(now())
+
+  groups Group[]
+}
+
+model ProductRequest {
+  id          String               @id @default(cuid())
+  sellerId    String
+  name        String
+  brand       String
+  category    String
+  image       String
+  description String
+  retailPrice Int
+  status      ProductRequestStatus @default(PENDING)
+  note        String?
+  createdAt   DateTime             @default(now())
+  updatedAt   DateTime             @updatedAt
+
+  seller Seller @relation(fields: [sellerId], references: [id], onDelete: Cascade)
+
+  @@index([status])
+  @@index([sellerId])
 }
 
 /// A group buy. `productSnapshot` is frozen at creation time (PRD §2.10).
@@ -109,6 +138,7 @@ model Product {
 model Group {
   id               String       @id @default(cuid())
   sellerId         String
+  productId        String?
 
   // Snapshot of product data at creation time — never changes with catalog updates.
   productSnapshot  Json
@@ -127,6 +157,7 @@ model Group {
   updatedAt        DateTime     @updatedAt
 
   seller        Seller               @relation(fields: [sellerId], references: [id])
+  product       Product?             @relation(fields: [productId], references: [id])
   joins         Join[]
   payments      Payment[]
   pickupCodes   PickupCode[]
@@ -135,6 +166,7 @@ model Group {
 
   @@index([status, expiresAt])
   @@index([sellerId])
+  @@index([productId])
 }
 
 model Join {
